@@ -14,7 +14,7 @@ export default function AuthLayout({ children }) {
                             Selamat Datang di
                         </p>
                         <h1 className="text-white text-4xl font-bold leading-snug tracking-wide">
-                            SATU ATK
+                            SATU ATKKKKKKK
                         </h1>
                         <div className="w-full h-1.5 bg-[#d9a94a] rounded-full mt-4" />
                     </div>
