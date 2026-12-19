@@ -13,36 +13,40 @@ class MasterCategoryAndUnitSeeder extends Seeder
     {
         // Kode kategori wajib sinkron dengan ItemSeeder.
         $categories = [
-            'ALAT_TULIS'  => 'Alat Tulis',
-            'KERTAS'      => 'Kertas & Formulir',
-            'TONER'       => 'Toner & Cartridge',
+            'ALAT_TULIS'   => 'Alat Tulis',
+            'KERTAS'       => 'Kertas & Formulir',
+            'TONER'        => 'Toner & Tinta Printer',
             'PERLENGKAPAN' => 'Perlengkapan Kantor',
-            'KOMPUTER'    => 'Perlengkapan Komputer',
-            // Kode lawas (dipertahankan agar DB lama tidak rusak).
-            'ATK' => 'Kategori ATK',
-            'KER' => 'Kategori KER',
-            'TNR' => 'Kategori TNR',
-            'PLG' => 'Kategori PLG',
-            'KOM' => 'Kategori KOM',
+            'KOMPUTER'     => 'Perlengkapan Komputer',
+            'ARSIP'        => 'Arsip & Penyimpanan',
+            'PRESENTASI'   => 'Presentasi & Papan Tulis',
         ];
+
         foreach ($categories as $code => $name) {
-            if (class_exists("App\Models\MasterCategory")) {
-                MasterCategory::firstOrCreate(
-                    ["code" => $code],
-                    ["uuid" => (string) Str::uuid(), "name" => $name, "is_active" => true]
-                );
-            }
+            MasterCategory::firstOrCreate(
+                ['code' => $code],
+                ['uuid' => (string) Str::uuid(), 'name' => $name, 'is_active' => true]
+            );
         }
 
-        // Kode satuan wajib sinkron dengan ItemSeeder (PKT & BTL sebelumnya hilang).
-        $units = ["PCS", "PACK", "BOX", "ROLL", "SET", "RIM", "PKT", "BTL"];
-        foreach ($units as $unit) {
-            if (class_exists("App\Models\MasterUnit")) {
-                MasterUnit::firstOrCreate(
-                    ["code" => $unit],
-                    ["uuid" => (string) Str::uuid(), "name" => $unit, "is_active" => true]
-                );
-            }
+        // Kode satuan wajib sinkron dengan ItemSeeder.
+        $units = [
+            'PCS'  => 'Pcs',
+            'PACK' => 'Pack',
+            'BOX'  => 'Box',
+            'ROLL' => 'Roll',
+            'SET'  => 'Set',
+            'RIM'  => 'Rim',
+            'PKT'  => 'Paket',
+            'BTL'  => 'Botol',
+            'LSN'  => 'Lusin',
+        ];
+
+        foreach ($units as $code => $name) {
+            MasterUnit::firstOrCreate(
+                ['code' => $code],
+                ['uuid' => (string) Str::uuid(), 'name' => $name, 'is_active' => true]
+            );
         }
     }
 }

@@ -72,7 +72,7 @@ export default function AppLayout({ header, breadcrumbs, children }) {
                 </div>
                 <Link href="/" className="flex flex-col leading-tight">
                     <span className="text-[16px] font-extrabold tracking-wide text-white">SATU ATK</span>
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-400">Sadahana</span>
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-400">Pengendalian ATK</span>
                 </Link>
             </div>
 
@@ -315,7 +315,7 @@ export default function AppLayout({ header, breadcrumbs, children }) {
                         {children}
                     </div>
                     <p className="mx-auto mt-8 max-w-7xl pb-2 text-center text-[11px] text-slate-400">
-                        SATU ATK • Sadahana — Sistem pengendalian ATK terpadu
+                        SATU ATK — Sistem pengendalian ATK terpadu
                     </p>
                 </main>
             </div>

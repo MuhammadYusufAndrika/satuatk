@@ -16,11 +16,12 @@ use Illuminate\Support\Str;
 /**
  * Data demo agar dashboard terlihat hidup:
  * - 5 departemen + 5 user requester (satu per departemen)
- * - ±45 request tersebar 30 hari terakhir, status campur
+ * - +-47 request tersebar 30 hari terakhir, status campur
  *   (kurva 14 hari, donat komposisi, bar departemen, top items,
  *   duplicate warning & pending approval ikut terisi)
+ * - judul request selalu cocok dengan barang yang diminta
  *
- * Idempotent: dilewati bila tabel requests sudah berisi ≥ 20 baris.
+ * Idempotent: dilewati bila tabel requests sudah berisi >= 20 baris.
  * Jalankan: php artisan db:seed --class=DemoDataSeeder
  */
 class DemoDataSeeder extends Seeder
@@ -34,7 +35,7 @@ class DemoDataSeeder extends Seeder
 
         mt_srand(20261007);
 
-        // ─── 1. Departemen ──────────────────────────────────────────────────
+        // --- 1. Departemen ---------------------------------------------------
         $departments = collect([
             ['DEPT-IT',  'Teknologi Informasi'],
             ['DEPT-KEU', 'Keuangan'],
@@ -46,13 +47,14 @@ class DemoDataSeeder extends Seeder
             ['name' => $d[1], 'is_active' => true]
         ));
 
-        // ─── 2. User requester demo ─────────────────────────────────────────
+        // --- 2. User requester demo -----------------------------------------
+        // [nama, email, kode departemen, employee_id, telepon]
         $demoUsers = [
-            ['Budi Hartono',  'budi.it@satuatk.id',  'DEPT-IT'],
-            ['Siti Rahayu',   'siti.keu@satuatk.id', 'DEPT-KEU'],
-            ['Andi Pratama',  'andi.sdm@satuatk.id', 'DEPT-SDM'],
-            ['Dewi Lestari',  'dewi.ops@satuatk.id', 'DEPT-OPS'],
-            ['Rudi Santoso',  'rudi.mkt@satuatk.id', 'DEPT-MKT'],
+            ['Budi Hartono', 'budi.it@satuatk.id',  'DEPT-IT',  'EMP-1001', '081200001001'],
+            ['Siti Rahayu',  'siti.keu@satuatk.id', 'DEPT-KEU', 'EMP-1002', '081200001002'],
+            ['Andi Pratama', 'andi.sdm@satuatk.id', 'DEPT-SDM', 'EMP-1003', '081200001003'],
+            ['Dewi Lestari', 'dewi.ops@satuatk.id', 'DEPT-OPS', 'EMP-1004', '081200001004'],
+            ['Rudi Santoso', 'rudi.mkt@satuatk.id', 'DEPT-MKT', 'EMP-1005', '081200001005'],
         ];
 
         $requesters = collect($demoUsers)->map(function ($u) use ($departments) {
@@ -61,6 +63,8 @@ class DemoDataSeeder extends Seeder
                 ['email' => $u[1]],
                 [
                     'name'           => $u[0],
+                    'employee_id'    => $u[3],
+                    'phone'          => $u[4],
                     'password'       => Hash::make('password'),
                     'is_active'      => true,
                     'approval_level' => 0,
@@ -84,28 +88,68 @@ class DemoDataSeeder extends Seeder
         $sm = User::where('email', 'sm@gmail.com')->first();
         $gm = User::where('email', 'gm@gmail.com')->first();
 
-        // ─── 3. Item aktif ──────────────────────────────────────────────────
-        $itemIds = MasterItem::where('is_active', true)->pluck('id')->all();
+        // --- 3. Barang aktif (kode => id) -----------------------------------
+        $itemIdByCode = MasterItem::where('is_active', true)->pluck('id', 'code');
 
-        if (empty($itemIds)) {
+        if ($itemIdByCode->isEmpty()) {
             $this->command->warn('DemoDataSeeder dibatalkan: tabel master_items kosong (jalankan ItemSeeder dulu).');
             return;
         }
 
-        // ─── 4. Request tersebar 30 hari ────────────────────────────────────
-        $titles = [
-            'Pengadaan ATK bulanan',
-            'Restock kertas HVS dan amplop',
-            'Kebutuhan alat tulis rapat kerja',
-            'Permintaan toner printer',
-            'Pengisian ulang stok pantry tulis',
-            'Kebutuhan map dan ordner arsip',
-            'Permintaan mendesak presentasi direksi',
-            'Restock pulpen dan spidol whiteboard',
-            'Kebutuhan ATK onboarding karyawan baru',
-            'Pengadaan kalkulator dan tempat pensil',
-            'Restock sticky note dan klip kertas',
-            'Kebutuhan tinta printer warna',
+        // --- 4. Template permintaan -----------------------------------------
+        // [judul, deskripsi, [kode barang => [qty min, qty max]]]
+        $templates = [
+            ['Pengadaan ATK bulanan', 'Kebutuhan rutin alat tulis harian tim.', [
+                'ATK-001' => [10, 30], 'ATK-002' => [5, 15], 'ATK-003' => [6, 12],
+                'ATK-007' => [6, 12], 'ATK-015' => [3, 8],  'ATK-012' => [2, 5],
+            ]],
+            ['Restock kertas HVS dan amplop', 'Stok kertas di ruangan hampir habis.', [
+                'KER-001' => [3, 8], 'KER-002' => [2, 5], 'KER-003' => [1, 4], 'ATK-021' => [1, 3],
+            ]],
+            ['Kebutuhan alat tulis rapat kerja', 'Perlengkapan untuk rapat kerja bulanan.', [
+                'ATK-004' => [3, 6], 'ATK-006' => [4, 8], 'ATK-020' => [2, 5],
+                'KER-004' => [5, 12], 'ATK-001' => [5, 10],
+            ]],
+            ['Permintaan toner printer', 'Toner printer lantai habis.', [
+                'TNR-001' => [1, 2], 'TNR-002' => [1, 2], 'TNR-005' => [1, 2],
+            ]],
+            ['Kebutuhan tinta printer', 'Tinta printer inkjet mulai habis.', [
+                'TNR-003' => [1, 3], 'TNR-004' => [1, 2], 'TNR-006' => [1, 2],
+            ]],
+            ['Kebutuhan map dan ordner arsip', 'Merapikan arsip dokumen tahun berjalan.', [
+                'ATK-022' => [10, 25], 'ATK-023' => [2, 6], 'ARS-001' => [2, 6],
+                'ARS-002' => [2, 5],   'ARS-005' => [1, 3],
+            ]],
+            ['Permintaan mendesak presentasi pimpinan', 'Dibutuhkan untuk presentasi dalam waktu dekat.', [
+                'PRS-005' => [1, 1], 'ATK-004' => [2, 4], 'PRS-004' => [1, 2], 'ATK-020' => [1, 3],
+            ]],
+            ['Restock pulpen dan spidol whiteboard', 'Stok pulpen dan spidol di ruang kerja menipis.', [
+                'ATK-001' => [10, 25], 'ATK-025' => [5, 12], 'ATK-004' => [3, 8], 'ATK-005' => [2, 6],
+            ]],
+            ['Kebutuhan ATK karyawan baru', 'Perlengkapan kerja untuk karyawan yang baru bergabung.', [
+                'ATK-001' => [2, 5], 'ATK-003' => [2, 4], 'ATK-023' => [1, 2], 'KOM-001' => [1, 2],
+                'KOM-002' => [1, 2], 'PLG-002' => [1, 2], 'PLG-004' => [1, 2],
+            ]],
+            ['Pengadaan kalkulator dan tempat pensil', 'Penggantian perlengkapan meja yang rusak.', [
+                'PLG-001' => [1, 2], 'PLG-006' => [1, 3], 'PLG-002' => [2, 5], 'PLG-005' => [1, 3],
+            ]],
+            ['Restock sticky note dan klip kertas', 'Stok perlengkapan penjepit dan penanda habis.', [
+                'ATK-020' => [3, 8], 'ATK-016' => [2, 5], 'ATK-017' => [2, 5], 'ATK-024' => [1, 3],
+            ]],
+            ['Perlengkapan komputer tim', 'Penggantian aksesori komputer yang rusak.', [
+                'KOM-002' => [1, 3], 'KOM-005' => [1, 3], 'KOM-003' => [2, 4],
+                'KOM-006' => [1, 2], 'KOM-009' => [1, 2],
+            ]],
+            ['Kebutuhan papan tulis ruang rapat', 'Perlengkapan ruang rapat baru.', [
+                'PRS-001' => [1, 1], 'PRS-002' => [1, 3], 'PRS-003' => [2, 4], 'PRS-007' => [1, 2],
+            ]],
+            ['Perlengkapan administrasi keuangan', 'Kebutuhan dokumen dan kuitansi bulanan.', [
+                'KER-006' => [2, 5], 'KER-014' => [2, 5], 'ATK-029' => [1, 2],
+                'ATK-030' => [1, 1], 'ATK-018' => [2, 4],
+            ]],
+            ['Baterai dan perlengkapan harian', 'Kebutuhan harian operasional kantor.', [
+                'PLG-007' => [2, 5], 'PLG-008' => [2, 5], 'ATK-033' => [2, 4], 'ATK-014' => [2, 4],
+            ]],
         ];
 
         $deliveryPoints = [
@@ -113,6 +157,13 @@ class DemoDataSeeder extends Seeder
             'Ruang Rapat Lt.2',
             'Resepsionis Lt.1',
             'Ruang Kerja Lt.3',
+            'Ruang Arsip Lt.1',
+        ];
+
+        $rejectionNotes = [
+            'Anggaran periode ini belum tersedia.',
+            'Stok masih mencukupi, mohon cek kembali kebutuhan.',
+            'Jumlah permintaan terlalu besar, mohon diajukan ulang.',
         ];
 
         // status => jumlah (total 45)
@@ -144,21 +195,25 @@ class DemoDataSeeder extends Seeder
             $created = Carbon::now()->subDays($daysAgo)->setTime(mt_rand(8, 16), mt_rand(0, 59), 0);
 
             $user = $requesters->random();
-            $deptId = $user->department_id
-                ?? $departments->random()->id;
+            $deptId = $user->department_id ?? $departments->random()->id;
 
-            $isDraft = $status === Request::STATUS_DRAFT;
+            $isDraft  = $status === Request::STATUS_DRAFT;
+            $isUrgent = mt_rand(1, 100) <= 15;
+
+            [$title, $description, $pool] = $templates[array_rand($templates)];
 
             $req = new Request([
                 'uuid'           => (string) Str::uuid(),
                 'request_number' => $nextNumber($created),
-                'title'          => $titles[array_rand($titles)],
-                'category'       => mt_rand(1, 100) <= 15 ? Request::CATEGORY_URGENT : Request::CATEGORY_REGULAR,
+                'title'          => $title,
+                'description'    => $description,
+                'category'       => $isUrgent ? Request::CATEGORY_URGENT : Request::CATEGORY_REGULAR,
                 'status'         => $status,
                 'department_id'  => $deptId,
                 'requested_by'   => $user->id,
                 'needed_date'    => $created->copy()->addDays(mt_rand(7, 14))->toDateString(),
                 'delivery_point' => $deliveryPoints[array_rand($deliveryPoints)],
+                'notes'          => $isUrgent ? 'Dibutuhkan segera, mohon diprioritaskan.' : null,
                 'submitted_at'   => $isDraft ? null : $created->copy()->addHours(mt_rand(1, 5)),
                 'fulfilled_at'   => $status === Request::STATUS_FULFILLED
                     ? $created->copy()->addDays(mt_rand(2, 6))
@@ -168,32 +223,36 @@ class DemoDataSeeder extends Seeder
             $req->updated_at = $created;
             $req->save();
 
-            // ── Item 1–4 baris ──
-            $picked = collect($itemIds)->shuffle()->take(mt_rand(1, 4));
+            // --- 2 s.d. 4 barang dari template ---
+            $codes = collect(array_keys($pool))
+                ->filter(fn($code) => $itemIdByCode->has($code))
+                ->shuffle()
+                ->take(mt_rand(2, 4));
 
-            foreach ($picked as $itemId) {
-                $qty = mt_rand(1, 12);
+            foreach ($codes as $code) {
+                [$qMin, $qMax] = $pool[$code];
+                $qty = mt_rand($qMin, $qMax);
 
-                $itemStatus = 'pending';
-                $qtyApproved = null;
+                $itemStatus   = 'pending';
+                $qtyApproved  = null;
                 $qtyFulfilled = null;
 
                 if (in_array($status, [Request::STATUS_APPROVED, Request::STATUS_PARTIALLY_APPROVED, Request::STATUS_FULFILLED], true)) {
-                    $itemStatus = 'approved';
+                    $itemStatus  = 'approved';
                     $qtyApproved = $qty;
                 }
                 if ($status === Request::STATUS_FULFILLED) {
-                    $itemStatus = 'fulfilled';
+                    $itemStatus   = 'fulfilled';
                     $qtyFulfilled = $qty;
                 }
                 if ($status === Request::STATUS_REJECTED) {
-                    $itemStatus = 'rejected';
+                    $itemStatus  = 'rejected';
                     $qtyApproved = 0;
                 }
 
                 $ri = new RequestItem([
                     'request_id'         => $req->id,
-                    'item_id'            => $itemId,
+                    'item_id'            => $itemIdByCode[$code],
                     'quantity_requested' => $qty,
                     'quantity_approved'  => $qtyApproved,
                     'quantity_fulfilled' => $qtyFulfilled,
@@ -204,60 +263,64 @@ class DemoDataSeeder extends Seeder
                 $ri->save();
             }
 
-            // ── Rantai approval ringkas ──
-            $this->seedApprovals($req, $status, $sm, $gm);
+            // --- Rantai approval ringkas ---
+            $this->seedApprovals($req, $status, $sm, $gm, $rejectionNotes[array_rand($rejectionNotes)]);
         }
 
-        // ─── 5. Pasangan duplikat (memicu duplicate warning) ────────────────
-        // Request sama (user + item sama) dalam 7 hari terakhir.
-        $dupUser = $requesters->first();
-        $dupItem = $itemIds[0];
-        $dupDept = $dupUser->department_id ?? $departments->first()->id;
+        // --- 5. Pasangan duplikat (memicu duplicate warning) ------------------
+        // Request sama (user + barang sama) dalam 7 hari terakhir.
+        $dupItem = $itemIdByCode['KER-001'] ?? null;
 
-        foreach ([5, 3] as $daysAgo) {
-            $created = Carbon::now()->subDays($daysAgo)->setTime(10, 15, 0);
+        if ($dupItem) {
+            $dupUser = $requesters->first();
+            $dupDept = $dupUser->department_id ?? $departments->first()->id;
 
-            $req = new Request([
-                'uuid'           => (string) Str::uuid(),
-                'request_number' => $nextNumber($created),
-                'title'          => 'Permintaan susulan kertas HVS',
-                'category'       => Request::CATEGORY_REGULAR,
-                'status'         => Request::STATUS_SUBMITTED,
-                'department_id'  => $dupDept,
-                'requested_by'   => $dupUser->id,
-                'needed_date'    => $created->copy()->addDays(7)->toDateString(),
-                'delivery_point' => 'Gudang Utama',
-                'submitted_at'   => $created->copy()->addHour(),
-            ]);
-            $req->created_at = $created;
-            $req->updated_at = $created;
-            $req->save();
+            foreach ([5, 3] as $daysAgo) {
+                $created = Carbon::now()->subDays($daysAgo)->setTime(10, 15, 0);
 
-            $ri = new RequestItem([
-                'request_id'         => $req->id,
-                'item_id'            => $dupItem,
-                'quantity_requested' => 5,
-                'status'             => 'pending',
-            ]);
-            $ri->created_at = $created;
-            $ri->updated_at = $created;
-            $ri->save();
+                $req = new Request([
+                    'uuid'           => (string) Str::uuid(),
+                    'request_number' => $nextNumber($created),
+                    'title'          => 'Permintaan susulan kertas HVS',
+                    'description'    => 'Kertas HVS A4 kembali habis sebelum stok datang.',
+                    'category'       => Request::CATEGORY_REGULAR,
+                    'status'         => Request::STATUS_SUBMITTED,
+                    'department_id'  => $dupDept,
+                    'requested_by'   => $dupUser->id,
+                    'needed_date'    => $created->copy()->addDays(7)->toDateString(),
+                    'delivery_point' => 'Gudang Utama',
+                    'submitted_at'   => $created->copy()->addHour(),
+                ]);
+                $req->created_at = $created;
+                $req->updated_at = $created;
+                $req->save();
 
-            $this->seedApprovals($req, Request::STATUS_SUBMITTED, $sm, $gm);
+                $ri = new RequestItem([
+                    'request_id'         => $req->id,
+                    'item_id'            => $dupItem,
+                    'quantity_requested' => 5,
+                    'status'             => 'pending',
+                ]);
+                $ri->created_at = $created;
+                $ri->updated_at = $created;
+                $ri->save();
+
+                $this->seedApprovals($req, Request::STATUS_SUBMITTED, $sm, $gm);
+            }
         }
 
-        $this->command->info('✓ Data demo berhasil di-seed: 5 departemen, 5 user requester, ±47 request 30 hari terakhir.');
+        $this->command->info('Data demo berhasil di-seed: 5 departemen, 5 user requester, +-47 request 30 hari terakhir.');
         $this->command->line('  Login demo: budi.it@satuatk.id / password (dan 4 akun requester lain, lihat seeder).');
     }
 
     /**
      * Rantai approval ringkas yang konsisten dengan status request.
      */
-    private function seedApprovals(Request $req, string $status, ?User $sm, ?User $gm): void
+    private function seedApprovals(Request $req, string $status, ?User $sm, ?User $gm, ?string $rejectNote = null): void
     {
         $at = $req->submitted_at ?? $req->created_at;
 
-        $make = function (int $level, int $requiredLevel, string $st, ?User $approver, ?Carbon $actionAt = null) use ($req, $at) {
+        $make = function (int $level, int $requiredLevel, string $st, ?User $approver, ?Carbon $actionAt = null, ?string $notes = null) use ($req, $at) {
             Approval::create([
                 'uuid'           => (string) Str::uuid(),
                 'request_id'     => $req->id,
@@ -265,6 +328,7 @@ class DemoDataSeeder extends Seeder
                 'required_level' => $requiredLevel,
                 'status'         => $st,
                 'approver_id'    => $approver?->id,
+                'notes'          => $notes,
                 'action_at'      => $actionAt,
                 'due_at'         => $st === 'pending' ? $at->copy()->addDays(2) : null,
             ]);
@@ -277,7 +341,7 @@ class DemoDataSeeder extends Seeder
                 $make(1, 1, 'approved', $sm, $at->copy()->addDay()),
                 $make(2, 2, 'pending', $gm),
             ],
-            Request::STATUS_REJECTED => $make(1, 1, 'rejected', $sm, $at->copy()->addDay()),
+            Request::STATUS_REJECTED => $make(1, 1, 'rejected', $sm, $at->copy()->addDay(), $rejectNote),
             Request::STATUS_FULFILLED => [
                 $make(1, 1, 'approved', $sm, $at->copy()->addDay()),
                 $make(2, 2, 'approved', $gm, $at->copy()->addDays(2)),

@@ -25,11 +25,10 @@ export default function Login() {
                 {/* Mobile logo */}
                 <div className="lg:hidden flex items-center gap-2.5 mb-8 justify-center">
                     <div className="w-10 h-10 bg-[#0b1c36] rounded-xl flex items-center justify-center border-b-2 border-[#b8892b]">
-                        <span className="text-white font-black text-xs">ATKKKK</span>
+                        <span className="text-white font-black text-xs">ATK</span>
                     </div>
                     <div>
-                        <p className="font-bold text-slate-900">SATU ATKKKKK</p>
-                        <p className="text-xs text-slate-400">PT. Dahana</p>
+                        <p className="font-bold text-slate-900">SATU ATK</p>
                     </div>
                 </div>
 
@@ -111,7 +110,7 @@ export default function Login() {
                 </form>
 
                 <p className="text-center text-xs text-slate-400 mt-8">
-                    © {new Date().getFullYear()} SADAHANA — SATU ATK
+                    © {new Date().getFullYear()} SATU ATK
                 </p>
             </div>
         </AuthLayout>
